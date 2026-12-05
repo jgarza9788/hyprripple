@@ -144,7 +144,7 @@ namespace hlc {
 
     inline bool pinned(const PHLWINDOW& w) {
 #if HLC_57
-        return w->m_state & Desktop::View::WINDOW_STATE_PINNED;
+        return static_cast<bool>(w->m_state & Desktop::View::WINDOW_STATE_PINNED);
 #else
         return w->m_pinned;
 #endif
