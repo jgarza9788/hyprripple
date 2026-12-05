@@ -166,6 +166,19 @@ namespace hlc {
 #endif
     }
 
+    // Queue a pass element into the pass Hyprland is drawing into right now.
+    // On 0.57 a transformed window redirects drawing into its own pass, so
+    // writing straight to ctx.m_pass would put the element in the main pass,
+    // outside that window's composition. addPassElement honours the redirect.
+    // 0.56 has no redirect: its single renderer pass is the current one.
+    inline void addPassElement(Ctx& ctx, UP<IPassElement>&& element) {
+#if HLC_57
+        g_pHyprRenderer->addPassElement(ctx, std::move(element));
+#else
+        ctx.m_pass.add(std::move(element));
+#endif
+    }
+
     inline float rounding(const PHLWINDOW& w) {
 #if HLC_57
         return w->presentation().rounding();
@@ -174,11 +187,13 @@ namespace hlc {
 #endif
     }
 
-    inline const auto& decorations(const PHLWINDOW& w) {
+    // decltype(auto): on 0.57 presentation().decorations() returns a span by
+    // value, so it must not be bound to a returned reference (dangling).
+    inline decltype(auto) decorations(const PHLWINDOW& w) {
 #if HLC_57
         return w->presentation().decorations();
 #else
-        return w->m_windowDecorations;
+        return (w->m_windowDecorations); // parenthesised: keep it a reference
 #endif
     }
 

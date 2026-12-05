@@ -368,7 +368,7 @@ namespace {
     // Queue one ripple into a render pass at this frame's size / alpha.
     void addRipple(hlc::Ctx& ctx, const SRipple& r, steady_clock::time_point now, float alphaMul = 1.f) {
         const auto life = r.life(now);
-        ctx.m_pass.add(makeUnique<CRipplePassElement>(CRipplePassElement::SData{
+        hlc::addPassElement(ctx, makeUnique<CRipplePassElement>(CRipplePassElement::SData{
             .ripple = r,
             .radius = r.maxRadius * Logic::spreadFraction(life),
             .alpha  = Logic::alpha(life, r.opacity) * alphaMul,
