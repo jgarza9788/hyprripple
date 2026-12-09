@@ -49,7 +49,24 @@ backup() {
 # (WRITE=0 only reports what would change)
 edit_lua() {
   python3 - "$1" "$2" "$3" <<'PY'
-import re, sys
+import os, re, sys, tempfile
+def atomic_write(path, text):
+    # Write beside the target and rename over it, so an interrupted write never
+    # leaves a half-written config. A symlinked (dotfiles) config keeps its link.
+    path = os.path.realpath(path)
+    mode = os.stat(path).st_mode & 0o7777
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".hyprripple-")
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
 mode, path, write = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 BEGIN, END = "-- >>> hyprripple >>>", "-- <<< hyprripple <<<"
 BLOCK = [BEGIN,
@@ -91,7 +108,7 @@ new = "\n".join(out)
 if new == text:
     print("unchanged"); sys.exit(0)
 if write:
-    open(path, "w").write(new)
+    atomic_write(path, new)
 print("changed")
 PY
 }
@@ -100,7 +117,24 @@ PY
 # refuses to write anything that isn't valid JSON once comments are stripped.
 edit_menu() {
   python3 - "$1" "$2" "$3" <<'PY'
-import json, re, sys
+import json, os, re, sys, tempfile
+def atomic_write(path, text):
+    # Write beside the target and rename over it, so an interrupted write never
+    # leaves a half-written config. A symlinked (dotfiles) config keeps its link.
+    path = os.path.realpath(path)
+    mode = os.stat(path).st_mode & 0o7777
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".hyprripple-")
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
 mode, path, write = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 BEGIN, END = "// >>> hyprripple >>>", "// <<< hyprripple <<<"
 ACTION = "omarchy-shell shell toggle jgarza.hyprripple '{}'"
@@ -183,7 +217,7 @@ if new == text:
 if not valid(new):
     print("invalid-result"); sys.exit(0)
 if write:
-    open(path, "w").write(new)
+    atomic_write(path, new)
 print("changed")
 PY
 }

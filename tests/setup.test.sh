@@ -161,6 +161,19 @@ git init -q "$G/local"; echo a > "$G/local/f"; gitq "$G/local" add f; gitq "$G/l
 mkdir -p "$G/plain"; ! can "$G/plain"; ok "non-git folder is protected" $?
 ! can "$ROOT"; ok "this dev checkout (unpushed) is protected" $?
 
+# ── atomic writes (symlinked dotfiles, mode, no leftovers) ───────────────────
+fresh "$LUA_STOCK" "$MENU_EMPTY"
+mkdir -p "$TMP/dotfiles"
+mv "$H/hyprland.lua" "$TMP/dotfiles/hyprland.lua"; ln -s "$TMP/dotfiles/hyprland.lua" "$H/hyprland.lua"
+mv "$M" "$TMP/dotfiles/menu.jsonc"; ln -s "$TMP/dotfiles/menu.jsonc" "$M"
+chmod 640 "$TMP/dotfiles/hyprland.lua" "$TMP/dotfiles/menu.jsonc"
+run_i
+[[ -L $H/hyprland.lua && -L $M ]]; ok "symlinked configs stay symlinks" $?
+grep -q 'require("hypr.hyprripple")' "$TMP/dotfiles/hyprland.lua"; ok "symlink target hyprland.lua updated" $?
+grep -q '"hyprripple"' "$TMP/dotfiles/menu.jsonc"; ok "symlink target menu updated" $?
+[[ $(stat -c %a "$TMP/dotfiles/hyprland.lua") == 640 && $(stat -c %a "$TMP/dotfiles/menu.jsonc") == 640 ]]; ok "file modes preserved" $?
+[[ -z $(find "$TMP/dotfiles" "$H" "$(dirname "$M")" -name '.hyprripple-*' 2>/dev/null) ]]; ok "no temp files left behind" $?
+
 echo
 if (( failed )); then echo "$failed failed"; exit 1; fi
 echo "all passed"
