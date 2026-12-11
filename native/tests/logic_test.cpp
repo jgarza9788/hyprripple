@@ -23,6 +23,7 @@ int main() {
         Settings s;
         ok("bool true", applySetting(s, "on_focus", "false").empty() && !s.onFocus);
         ok("bool rejects junk", !applySetting(s, "on_focus", "maybe").empty());
+        ok("disable_in_overview", applySetting(s, "disable_in_overview", "true").empty() && s.disableInOverview && !Settings{}.disableInOverview);
         ok("float clamps high", applySetting(s, "opacity", "7").empty() && s.opacity == 1.f);
         ok("float clamps low", applySetting(s, "radius", "-5").empty() && s.radius == 4.f);
         ok("float rejects text", !applySetting(s, "radius", "big").empty());

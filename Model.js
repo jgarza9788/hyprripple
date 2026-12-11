@@ -86,6 +86,8 @@ var SCHEMA = [
     description: "No ripples on a monitor showing a fullscreen window: games, video.", fallback: true },
   { section: "Exclude", key: "pause_when_sharing", type: "bool", label: "Pause while sharing",
     description: "No ripples while the screen is being shared or recorded.", fallback: false },
+  { section: "Exclude", key: "disable_in_overview", type: "bool", label: "Disable in overview",
+    description: "No ripples while the workspace overview (scrolloverview) is open.", fallback: false },
   { section: "Exclude", key: "exclude", type: "text", label: "Excluded apps",
     description: "Window classes that never ripple, comma-separated. * and ? wildcards, e.g. steam_app_*, mpv",
     placeholder: "steam_app_*, mpv", fallback: "" },

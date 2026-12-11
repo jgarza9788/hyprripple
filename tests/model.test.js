@@ -18,6 +18,7 @@ ok("ring width shown for ring", M.rowsFor("Look", { style: "ring" }).some((i) =>
 // coerce
 ok("bool from string", M.coerce("on_focus", "false").value === false);
 ok("bad bool rejected", !M.coerce("on_focus", "maybe").ok);
+ok("overview row", M.itemFor("disable_in_overview") && M.coerce("disable_in_overview", "true").value === true);
 ok("number clamped high", M.coerce("opacity", 7).value === 1);
 ok("number clamped low", M.coerce("radius", 1).value === 20);
 ok("int rounded", M.coerce("duration", 333.6).value === 334);
@@ -78,7 +79,7 @@ ok("unknown preset is a no-op", M.applyPreset(M.defaults(), "nope").style === "c
 ok("touch default on", d.on_touch === true);
 ok("hold default on", d.hold === true);
 ok("exclude default empty", d.exclude === "");
-ok("Exclude section exists", M.SECTIONS.includes("Exclude") && M.rowsFor("Exclude", d).length === 3);
+ok("Exclude section exists", M.SECTIONS.includes("Exclude") && M.rowsFor("Exclude", d).length === 4);
 ok("sparkle amount hidden unless sparkle", !M.rowsFor("Look", { style: "classic" }).some((i) => i.key === "sparkle_amount"));
 ok("sparkle amount shown for sparkle", M.rowsFor("Look", { style: "sparkle" }).some((i) => i.key === "sparkle_amount"));
 ok("sparkle amount clamps", M.coerce("sparkle_amount", 4).value === 1);

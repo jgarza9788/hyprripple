@@ -74,7 +74,7 @@ CBox SRipple::bounds() const {
 
 namespace {
     struct SConfigValues {
-        SP<CV::Bool>   enabled, onTouch, hold, onFocus, focusHover, onWorkspace, bounded, skipFullscreen, pauseWhenSharing;
+        SP<CV::Bool>   enabled, onTouch, hold, onFocus, focusHover, onWorkspace, bounded, skipFullscreen, pauseWhenSharing, disableInOverview;
         SP<CV::String> color, workspaceRadius, style, onClick, focusOrigin, exclude;
         SP<CV::Float>  opacity, radius, softness, ringWidth, sparkleAmount, distortion;
         SP<CV::Int>    duration, maxRipples;
@@ -93,6 +93,9 @@ namespace {
         // plugin: its singleton isn't exported.) `hyprctl hyprripple sharing
         // reset` clears it if a stop was ever missed.
         std::unordered_map<std::string, int>                shares;
+        // Overviews currently open, as reported by the overview plugin through
+        // `hyprctl hyprripple overview <0|1>`. `... overview reset` clears it.
+        int                                                 overviews = 0;
         Logic::RateLimiter                                  manualLimit;
         UP<SEventLoopDoLaterLock>                           pendingTablet;
         std::minstd_rand                                    rng{std::random_device{}()};
@@ -105,6 +108,10 @@ namespace {
 
     bool sharing() {
         return !g_state->shares.empty();
+    }
+
+    bool inOverview() {
+        return g_state->overviews > 0;
     }
 
     // Safety net only: frames normally come from render.pre. This sweep
@@ -175,6 +182,7 @@ namespace {
             {"skip_fullscreen", b(c.skipFullscreen->value())},
             {"exclude", c.exclude->value()},
             {"pause_when_sharing", b(c.pauseWhenSharing->value())},
+            {"disable_in_overview", b(c.disableInOverview->value())},
         };
         for (const auto& [key, value] : values)
             Logic::applySetting(s, key, value); // invalid values keep the previous setting
@@ -185,10 +193,10 @@ namespace {
         const auto  c = Theme::resolve(s.color);
         auto        e = [](const std::string& v) { return Logic::jsonEscape(v); };
         return std::format(
-            R"({{"enabled":{},"color":"{}","resolved_color":"#{:02x}{:02x}{:02x}","opacity":{},"duration":{},"radius":{},"workspace_radius":"{}","softness":{},"style":"{}","ring_width":{},"sparkle_amount":{},"distortion":{},"on_click":"{}","on_touch":{},"hold":{},"on_focus":{},"focus_hover":{},"on_workspace":{},"focus_origin":"{}","bounded":{},"max_ripples":{},"skip_fullscreen":{},"exclude":"{}","pause_when_sharing":{},"sharing":{},"active":{}}})",
+            R"({{"enabled":{},"color":"{}","resolved_color":"#{:02x}{:02x}{:02x}","opacity":{},"duration":{},"radius":{},"workspace_radius":"{}","softness":{},"style":"{}","ring_width":{},"sparkle_amount":{},"distortion":{},"on_click":"{}","on_touch":{},"hold":{},"on_focus":{},"focus_hover":{},"on_workspace":{},"focus_origin":"{}","bounded":{},"max_ripples":{},"skip_fullscreen":{},"exclude":"{}","pause_when_sharing":{},"disable_in_overview":{},"overview":{},"sharing":{},"active":{}}})",
             s.enabled, e(s.color), (int)std::lround(c.r * 255), (int)std::lround(c.g * 255), (int)std::lround(c.b * 255), s.opacity, s.duration, s.radius,
             e(s.workspaceRadius), s.softness, e(s.style), s.ringWidth, s.sparkleAmount, s.distortion, e(s.onClick), s.onTouch, s.hold, s.onFocus, s.focusHover, s.onWorkspace,
-            e(s.focusOrigin), s.bounded, s.maxRipples, s.skipFullscreen, e(s.exclude), s.pauseWhenSharing, sharing(), g_state->ripples.size());
+            e(s.focusOrigin), s.bounded, s.maxRipples, s.skipFullscreen, e(s.exclude), s.pauseWhenSharing, s.disableInOverview, g_state->overviews > 0, sharing(), g_state->ripples.size());
     }
 
     // ── spawning ─────────────────────────────────────────────────────────────
@@ -244,6 +252,8 @@ namespace {
         if (!s.enabled)
             return false;
         if (s.pauseWhenSharing && sharing())
+            return false;
+        if (s.disableInOverview && inOverview())
             return false;
         if (excluded(window))
             return false;
@@ -747,6 +757,19 @@ namespace {
             return std::format(R"({{"sharing":{},"shares":{}}})", sharing(), g_state->shares.size());
         }
 
+        // The overview plugin reports open (1) / closed (0); "reset" is the escape hatch.
+        if (cmd == "overview") {
+            if (args.size() >= 2) {
+                if (args[1] == "1")
+                    g_state->overviews = 1;
+                else if (args[1] == "0" || args[1] == "reset")
+                    g_state->overviews = 0;
+                else
+                    return "usage: hyprctl hyprripple overview <0|1|reset>";
+            }
+            return std::format(R"({{"overview":{}}})", inOverview());
+        }
+
         if (cmd == "trigger") {
             // optional trailing words: "above" draws over bars / launchers;
             // key=value (style, opacity, duration, softness, distortion,
@@ -798,9 +821,9 @@ namespace {
                                     r.clip ? r.clipBox.x : 0, r.clip ? r.clipBox.y : 0, r.clip ? r.clipBox.w : 0, r.clip ? r.clipBox.h : 0);
             }
             return std::format(
-                R"({{"click":{},"touch":{},"focus":{},"last_focus_reason":{},"workspace":{},"manual":{},"skipped":{},"frames":{},"pre":{},"sharing":{},"active":{},"ripples":[{}]}})",
+                R"({{"click":{},"touch":{},"focus":{},"last_focus_reason":{},"workspace":{},"manual":{},"skipped":{},"frames":{},"pre":{},"sharing":{},"overview":{},"active":{},"ripples":[{}]}})",
                 g_state->nClick, g_state->nTouch, g_state->nFocus, g_state->lastFocusReason, g_state->nWorkspace, g_state->nManual, g_state->nSkipped, g_state->nFrames, g_state->nPre,
-                g_state->shares.size(), g_state->ripples.size(), list);
+                g_state->shares.size(), inOverview(), g_state->ripples.size(), list);
         }
 
         if (cmd == "reload-config") {
@@ -808,7 +831,7 @@ namespace {
             return "ok";
         }
 
-        return "usage: hyprctl hyprripple [get | set <key> <value> | trigger [x y [radius]] [above] [key=value...] | stats | sharing [reset] | reload-config]";
+        return "usage: hyprctl hyprripple [get | set <key> <value> | trigger [x y [radius]] [above] [key=value...] | stats | sharing [reset] | overview [0|1|reset] | reload-config]";
     }
 
     // hl.plugin.hyprripple.trigger([x, y [, radius]])
@@ -900,6 +923,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     c.skipFullscreen   = addValue<CV::Bool>("plugin:hyprripple:skip_fullscreen", "No ripples over fullscreen windows", Config::BOOL{d.skipFullscreen});
     c.exclude          = addValue<CV::String>("plugin:hyprripple:exclude", "Comma-separated window class globs", Config::STRING{d.exclude});
     c.pauseWhenSharing = addValue<CV::Bool>("plugin:hyprripple:pause_when_sharing", "No ripples while screen sharing", Config::BOOL{d.pauseWhenSharing});
+    c.disableInOverview = addValue<CV::Bool>("plugin:hyprripple:disable_in_overview", "No ripples while an overview is open", Config::BOOL{d.disableInOverview});
 
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprripple", "trigger", luaTrigger);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprripple", "set", luaSet);

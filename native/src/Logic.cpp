@@ -133,6 +133,8 @@ namespace Logic {
             return asBool(s.skipFullscreen);
         if (key == "pause_when_sharing")
             return asBool(s.pauseWhenSharing);
+        if (key == "disable_in_overview")
+            return asBool(s.disableInOverview);
         if (key == "opacity")
             return asFloat(s.opacity, 0.f, 1.f);
         if (key == "radius")

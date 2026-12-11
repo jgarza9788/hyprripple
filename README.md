@@ -94,7 +94,7 @@ panel has four sections:
   per-preset extras (ring width, sparkle amount, distortion)
 - **Motion:** grow-while-held, duration, focus origin, clip to window,
   workspace radius, max ripples
-- **Exclude:** skip fullscreen, pause while screen sharing, excluded apps
+- **Exclude:** skip fullscreen, pause while screen sharing, disable in overview, excluded apps
 
 **Keys:**
 
@@ -174,6 +174,7 @@ and hand edits apply live.
 | `max_ripples` | `16` | oldest are dropped past this |
 | `skip_fullscreen` | `true` | none on a monitor showing a fullscreen window |
 | `pause_when_sharing` | `false` | none while screen sharing / recording |
+| `disable_in_overview` | `false` | none while the workspace overview is open (needs the hlsovpp overview plugin) |
 | `exclude` | `""` | window classes that never ripple: comma-separated, `*` `?` wildcards |
 
 ### hyprctl and Lua
@@ -188,6 +189,7 @@ hyprctl hyprripple trigger 800 600 200 style=water opacity=0.9
 hyprctl hyprripple trigger … above         # draw over bars / launchers
 hyprctl hyprripple stats                   # counters, frames, live ripples
 hyprctl hyprripple sharing reset           # if "pause while sharing" ever sticks
+hyprctl hyprripple overview reset          # if ripples stay off after the overview closed
 ```
 
 From Lua, for example in a keybind: `hl.plugin.hyprripple.trigger()` and
@@ -201,6 +203,7 @@ From Lua, for example in a keybind: `hl.plugin.hyprripple.trigger()` and
 | Panel says "native plugin not loaded" | `hyprpm list`. If hyprripple isn't enabled, run `./install` |
 | Panel looks out of date after an update | `rm -rf ~/.cache/quickshell/qmlcache/* && omarchy restart shell` |
 | Ripples paused although you stopped sharing | `hyprctl hyprripple sharing reset` |
+| Ripples stay off after the overview closed | `hyprctl hyprripple overview reset` |
 | Ripples in a game or video | turn on **Skip fullscreen**, or add the app under **Excluded apps** |
 
 ## How it works

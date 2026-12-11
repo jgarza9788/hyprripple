@@ -26,6 +26,7 @@ if hl.plugin.hyprripple then
     max_ripples = 16,
     skip_fullscreen = true,
     pause_when_sharing = false,
+    disable_in_overview = false,
     exclude = "",
     enabled = true,
   } } })

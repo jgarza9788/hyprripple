@@ -37,6 +37,7 @@ namespace Logic {
         bool        skipFullscreen   = true;      // no ripples on a monitor showing a fullscreen window
         std::string exclude          = "";        // comma-separated window class globs
         bool        pauseWhenSharing = false;     // no ripples while the screen is being shared
+        bool        disableInOverview = false;    // no ripples while an overview (scrolloverview) is open
     };
 
     inline constexpr size_t MAX_VALUE_LEN   = 256;
